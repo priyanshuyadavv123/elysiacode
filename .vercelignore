@@ -1,0 +1,18 @@
+# Exclude local secrets, databases, tests, and dev artifacts from Vercel bundles
+.env
+.env.*
+!.env.example
+data/*.db*
+data/users.json*
+tests/
+tools/
+backups/
+scripts/
+*.bak
+web/*.bak
+web/js/*.bak
+*.png
+*.pptx
+*.zip
+.git/
+__pycache__/

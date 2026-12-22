@@ -7581,8 +7581,8 @@ body[data-theme="light"] .app-footer div > div > span:first-child {
   }
   .ai-tutor-fab {
     position: fixed !important;
-    bottom: max(16px, env(safe-area-inset-bottom, 16px)) !important;
-    right: max(16px, env(safe-area-inset-right, 16px)) !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    right: max(14px, env(safe-area-inset-right, 14px)) !important;
     width: 46px !important;
     height: 46px !important;
     min-width: 46px !important;
@@ -7648,6 +7648,39 @@ body[data-theme="light"] .app-footer div > div > span:first-child {
   .sc-tabs {
     flex-wrap: wrap !important;
     width: 100% !important;
+  }
+  .hero-banner-container {
+    min-height: auto !important;
+    padding: 20px 16px !important;
+  }
+  .hero-main-content-wrap {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  .hero-text-col {
+    max-width: 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .hero-display-headline {
+    font-size: 2rem !important;
+    word-break: break-word;
+  }
+  .hero-support-desc {
+    max-width: 100% !important;
+    font-size: 0.88rem !important;
+    margin-bottom: 16px !important;
+  }
+  .hero-buttons-row {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .hero-btn-continue,
+  .hero-btn-curriculum {
+    padding: 10px 16px !important;
+    font-size: 0.82rem !important;
+    max-width: 100% !important;
   }
   .hero-character-quote-tag {
     display: none;

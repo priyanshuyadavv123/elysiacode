@@ -19,6 +19,7 @@ import os
 import queue
 import re
 import sqlite3
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -272,9 +273,19 @@ CREATE INDEX IF NOT EXISTS idx_questions_diff ON questions(difficulty);
 
 # ----------------------------------------------------------------- Config & Path Helpers
 def data_dir():
-    """Read the env var on every call so tests can point to a temp folder."""
+    """Read the env var on every call so tests can point to a temp folder, falling back to /tmp on read-only hosts."""
     override = os.environ.get("ELYSIA_DATA_DIR")
-    return Path(override) if override else BASE_DIR / "data"
+    if override:
+        return Path(override)
+    default_dir = BASE_DIR / "data"
+    is_readonly = (
+        bool(os.environ.get("VERCEL"))
+        or (default_dir.exists() and not os.access(default_dir, os.W_OK))
+        or (not default_dir.exists() and not os.access(BASE_DIR, os.W_OK))
+    )
+    if is_readonly:
+        return Path(tempfile.gettempdir()) / "elysia_data"
+    return default_dir
 
 
 def db_path():

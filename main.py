@@ -64,9 +64,13 @@ from core.limited_runner import run_python
 PORT = int(os.environ.get("PORT", 8080))
 HOST = os.environ.get("HOST", "127.0.0.1")
 WEB_DIR = BASE_DIR / "web"
-LOCAL_ONLY = HOST in ("127.0.0.1", "localhost", "::1")
+_CLOUD_ENV = any(
+    os.environ.get(k)
+    for k in ("RENDER", "VERCEL", "KOYEB_PUBLIC_DOMAIN", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "LEAPCELL")
+)
+LOCAL_ONLY = (HOST in ("127.0.0.1", "localhost", "::1")) and not _CLOUD_ENV
 SERVER_EXEC_ENABLED = _env_flag("ELYSIA_ALLOW_SERVER_EXEC", LOCAL_ONLY)
-TRUST_PROXY = _env_flag("ELYSIA_TRUST_PROXY", bool(os.environ.get("RENDER")))
+TRUST_PROXY = _env_flag("ELYSIA_TRUST_PROXY", _CLOUD_ENV)
 
 SESSION_COOKIE = "elysia_session"
 MAX_BODY_BYTES = 2 * 1024 * 1024          # 2 MB (profile photos are the biggest payload)
@@ -181,7 +185,8 @@ class ElysiaHandler(http.server.SimpleHTTPRequestHandler):
             forwarded = self.headers.get("X-Forwarded-For", "")
             if forwarded:
                 return forwarded.split(",")[-1].strip()    # last hop = added by OUR proxy
-        return self.client_address[0]
+        client = getattr(self, "client_address", None)
+        return client[0] if client else "127.0.0.1"
 
     def _is_https(self):
         if not TRUST_PROXY:
@@ -374,7 +379,7 @@ class ElysiaHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
 
-        if path in ("/api/health", "/healthz"):
+        if path in ("/api/health", "/healthz", "/kaithhealth"):
             return self._send_json({"status": "ok", "app": "elysiacode", "version": "1.0.0"}) or True
 
         if path == "/api/config":

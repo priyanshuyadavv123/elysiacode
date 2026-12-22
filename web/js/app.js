@@ -1247,8 +1247,12 @@ class ElysiaApp {
     if (btnHeroProf) {
       btnHeroProf.addEventListener("click", () => {
         window.elysiaAudio?.playClick();
-        if (this.currentUser) this.openModal("modal-user-profile");
-        else this.openModal("modal-auth");
+        if (this.currentUser) {
+          this.updateProfileModalUI();
+          this.openModal("modal-user-profile");
+        } else {
+          this.openAuthModal();
+        }
       });
     }
 
@@ -4640,6 +4644,35 @@ class ElysiaApp {
    * 🗓️ RENDER KEEP GOING CALENDAR:
    * Current week (Mon-Sun) ke actual dates dynamically render karta hai aur today ko highlight karta hai
    */
+  _getCurrentWeekDays() {
+    const now = new Date();
+    const currentDayOfWeek = now.getDay(); // 0 is Sun, 1 is Mon, ..., 6 is Sat
+    const mondayOffset = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;
+    const mondayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + mondayOffset);
+    const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const fullDayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const todayStr = this.getLocalDateStr(now);
+
+    return dayNames.map((dName, i) => {
+      const date = new Date(mondayDate.getFullYear(), mondayDate.getMonth(), mondayDate.getDate() + i);
+      const dateStr = this.getLocalDateStr(date);
+      const isToday = dateStr === todayStr;
+      const isFuture = dateStr > todayStr;
+      const hasActivity = Boolean(this.activityDates && this.activityDates.has(dateStr));
+      return {
+        date,
+        dateStr,
+        dName,
+        dLetter: dName.charAt(0),
+        dFull: fullDayNames[i],
+        dNum: date.getDate(),
+        isToday,
+        isFuture,
+        hasActivity
+      };
+    });
+  }
+
   renderKeepGoingCalendar() {
     const calendarStrip = document.getElementById("hero-week-calendar");
     const keepStreakEl = document.getElementById("keep-streak-num");
@@ -4648,36 +4681,16 @@ class ElysiaApp {
     }
     if (!calendarStrip) return;
 
-    const now = new Date();
-    const currentDayOfWeek = now.getDay(); // 0 is Sun, 1 is Mon, ..., 6 is Sat
-    const mondayOffset = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;
-    const mondayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + mondayOffset);
-
-    const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    const fullDayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-    const todayStr = this.getLocalDateStr(now);
-
-    let html = "";
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(mondayDate.getFullYear(), mondayDate.getMonth(), mondayDate.getDate() + i);
-      const dName = dayNames[i];
-      const dFull = fullDayNames[i];
-      const dNum = d.getDate();
-      const dateStr = this.getLocalDateStr(d);
-      const isToday = dateStr === todayStr;
-      const hasActivity = this.activityDates && this.activityDates.has(dateStr);
-
-      const titleAttr = `${dFull}, ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}${isToday ? ' (Today)' : ''}${hasActivity ? ' • Active learning recorded 🔥' : ''}`;
-
-      html += `
-        <div class="cal-day-col ${isToday ? 'active' : ''} ${hasActivity ? 'has-activity' : ''}" title="${titleAttr}">
+    calendarStrip.innerHTML = this._getCurrentWeekDays().map(({ date, dName, dFull, dNum, isToday, hasActivity }) => {
+      const titleAttr = `${dFull}, ${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}${isToday ? " (Today)" : ""}${hasActivity ? " • Active learning recorded 🔥" : ""}`;
+      return `
+        <div class="cal-day-col ${isToday ? "active" : ""} ${hasActivity ? "has-activity" : ""}" title="${titleAttr}">
           <span class="cal-d-name">${dName}</span>
           <span class="cal-d-num">${dNum}</span>
-          ${hasActivity && !isToday ? '<span class="cal-activity-dot" title="Activity recorded"></span>' : ''}
+          ${hasActivity && !isToday ? '<span class="cal-activity-dot" title="Activity recorded"></span>' : ""}
         </div>
       `;
-    }
-    calendarStrip.innerHTML = html;
+    }).join("");
   }
 
   /**
@@ -5105,6 +5118,21 @@ class ElysiaApp {
 
     const streakValEl = document.getElementById("prof-streak-val");
     if (streakValEl) streakValEl.textContent = `${this.streak} Day${this.streak > 1 ? 's' : ''}`;
+
+    const profCalEl = document.getElementById("prof-streak-calendar");
+    if (profCalEl) {
+      profCalEl.innerHTML = this._getCurrentWeekDays().map(({ dName, dLetter, isToday, hasActivity }) => {
+        const cls = ["streak-day"];
+        if (hasActivity || isToday) cls.push("active");
+        if (isToday) cls.push("today");
+        const symbol = isToday ? "🔥" : (hasActivity ? "✓" : "○");
+        return `<div class="${cls.join(" ")}" title="${dName}"><span class="day-letter">${dLetter}</span><span class="day-dot">${symbol}</span></div>`;
+      }).join("");
+    }
+    const habitTagEl = document.getElementById("prof-habit-status");
+    if (habitTagEl) {
+      habitTagEl.textContent = this.streak >= 3 ? "🔥 On Fire!" : (this.streak >= 1 ? "⚡ Active Today" : "🌱 Start Today");
+    }
 
     const xpValEl = document.getElementById("prof-xp-val");
     if (xpValEl) xpValEl.textContent = `${this.xp} XP`;

@@ -585,6 +585,50 @@ class TestSecretsAndDeployment(unittest.TestCase):
         env_example = (BASE_DIR / ".env.example").read_text(encoding="utf-8")
         self.assertNotIn("SESSION_SECRET", env_example)
 
+        # .vercelignore must exist and exclude secrets / sqlite DBs
+        vercelignore = (BASE_DIR / ".vercelignore").read_text(encoding="utf-8")
+        self.assertTrue(any(line.strip() == ".env" for line in vercelignore.splitlines()))
+        self.assertTrue(any("data/*.db" in line for line in vercelignore.splitlines()))
+
+    def test_vercel_config_and_handler_routing(self):
+        import io
+        import json
+        import urllib.parse
+        from unittest.mock import patch
+
+        vercel_cfg = json.loads((BASE_DIR / "vercel.json").read_text(encoding="utf-8"))
+        self.assertIsNone(vercel_cfg.get("framework"))
+        self.assertEqual(vercel_cfg.get("outputDirectory"), "web")
+        rewrite_sources = [r.get("source") for r in vercel_cfg.get("rewrites", [])]
+        self.assertIn("/api/(.*)", rewrite_sources)
+
+        with patch.dict(os.environ, {"ELYSIA_DATA_DIR": ""}, clear=False):
+            with patch.dict(os.environ, {"VERCEL": "1"}):
+                from core import db
+                self.assertEqual(db.data_dir().name, "elysia_data")
+
+        from api.index import handler as vercel_handler
+
+        # Validate rewrite path restoration without spawning an actual socket
+        inst = vercel_handler.__new__(vercel_handler)
+        inst.path = "/api/index?__path=/api/questions&subject=python&count=3"
+        inst._restore_rewritten_path()
+        parsed = urllib.parse.urlparse(inst.path)
+        self.assertEqual(parsed.path, "/api/questions")
+        qs = urllib.parse.parse_qs(parsed.query)
+        self.assertEqual(qs.get("subject"), ["python"])
+        self.assertEqual(qs.get("count"), ["3"])
+        self.assertNotIn("__path", qs)
+
+        # Validate cloud flag keeps server code execution disabled cleanly
+        import main
+        self.assertIn("/kaithhealth", (BASE_DIR / "main.py").read_text(encoding="utf-8"))
+        inst.headers = {"X-Forwarded-For": "203.0.113.9"}
+        if hasattr(inst, "client_address"):
+            delattr(inst, "client_address")
+        with patch.object(main, "TRUST_PROXY", False):
+            self.assertEqual(inst._client_ip(), "127.0.0.1")
+
 
 if __name__ == "__main__":
     unittest.main()
